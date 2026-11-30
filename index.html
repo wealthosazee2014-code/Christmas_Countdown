@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Christmas Countdown</title>
+
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: darkslateblue;
+      color: linen;
+      font-family: Arial, Helvetica, sans-serif;
+      text-align: center;
+    }
+
+    main {
+      width: min(89%, 600px);
+      padding: 30px 0;
+    }
+
+    h1 {
+      margin: 25px 0 10px;
+      font: bold clamp(2rem, 6vw, 3.5rem) Georgia, serif;
+    }
+
+    #message {
+      color: #fff2d6;
+      margin: 0 0 24px;
+    }
+
+    .lights {
+      display: flex;
+      justify-content: space-around;
+      border-top: 2px solid #577265;
+      padding-top: 4px;
+    }
+
+    .lights span {
+      width: 10px;
+      height: 15px;
+      border-radius: 50%;
+      color: #f5d58b;
+      background: currentColor;
+      box-shadow: 0 0 12px currentColor;
+    }
+
+    .lights span:nth-child(3n + 1) { color: #ff8080; }
+    .lights span:nth-child(3n + 2) { color: #8ae9ae; }
+
+    .countdown {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .countdown div {
+      padding: 14px 4px;
+      border: 1px solid #3d6051;
+      border-radius: 10px;
+      background: #19382e;
+      font-size: 0.85rem;
+    }
+
+    .countdown strong {
+      display: block;
+      margin-bottom: 5px;
+      font-size: 1.8rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    label {
+      display: block;
+      margin: 24px 0 6px;
+      color: #f5d58b;
+    }
+
+    select {
+      max-width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #577265;
+      border-radius: 8px;
+      background: #19382e;
+      color: #fff9ee;
+      font: inherit;
+    }
+
+    #detected-zone, #language-note {
+      font-size: 0.85rem;
+    }
+
+    #language-note:empty {
+      display: none;
+    }
+
+    @media (max-width: 540px) {
+      .countdown {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+    #read-countdown {
+  margin-top: 12px;
+  max-width: 100%;
+  padding: 14px 12px;
+  border: 1px solid #3d6051;
+  border-radius: 10px;
+  background: #19382e;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+#read-countdown:hover {
+  border-color: #f5d58b;
+}
+
+#voice-note {
+  font-size: 0.85rem;
+}
+
+#voice-note:empty {
+  display: none;
+}
+  </style>
+</head>
+
+<body>
+  <main>
+    <div class="lights" aria-hidden="true">
+      <span></span><span></span><span></span>
+      <span></span><span></span><span></span>
+      <span></span><span></span><span></span>
+    </div>
+
+    <h1>Christmas Countdown</h1>
+    <p id="message"></p>
+
+    <div class="countdown">
+      <div><strong>00</strong><span class="unit">Months</span></div>
+      <div><strong>00</strong><span class="unit">Weeks</span></div>
+      <div><strong>00</strong><span class="unit">Days</span></div>
+      <div><strong>00</strong><span class="unit">Hours</span></div>
+      <div><strong>00</strong><span class="unit">Minutes</span></div>
+      <div><strong>00</strong><span class="unit">Seconds</span></div>
+    </div>
+
+    <label id="language-label" for="language">Language</label>
+    <select id="language" aria-describedby="language-note">
+      <option value="en" lang="en">English</option>
+      <option value="es" lang="es">Español</option>
+      <option value="fr" lang="fr">Français</option>
+      <option value="pt" lang="pt">Português</option>
+    </select>
+    <button id="read-countdown" type="button">🔊 Christmas Countdown</button>
+<p id="voice-note" role="status"></p>
+    <p id="language-note" role="status"></p>
+    <p id="detected-zone"></p>
+  </main>
+
+  <script>
+    const translations = {
+      en: {
+        title: "Christmas Countdown",
+        language: "Language",
+        zone: "Your time zone",
+        until: "Until",
+        greeting: "Merry Christmas! 🎄",
+        units: ["Months", "Weeks", "Days", "Hours", "Minutes", "Seconds"]
+      },
+      es: {
+        title: "Cuenta atrás para Navidad",
+        language: "Idioma",
+        zone: "Tu zona horaria",
+        until: "Hasta el",
+        greeting: "¡Feliz Navidad! 🎄",
+        units: ["Meses", "Semanas", "Días", "Horas", "Minutos", "Segundos"]
+      },
+      fr: {
+        title: "Compte à rebours avant Noël",
+        language: "Langue",
+        zone: "Votre fuseau horaire",
+        until: "Jusqu’au",
+        greeting: "Joyeux Noël ! 🎄",
+        units: ["Mois", "Semaines", "Jours", "Heures", "Minutes", "Secondes"]
+      },
+      pt: {
+        title: "Contagem decrescente para o Natal",
+        language: "Idioma",
+        zone: "O teu fuso horário",
+        until: "Até",
+        greeting: "Feliz Natal! 🎄",
+        units: ["Meses", "Semanas", "Dias", "Horas", "Minutos", "Segundos"]
+      }
+    };
+    // Each row goes in this order:
+// Code, title, language, time zone, date label, greeting, then the six units.
+// The six units are months, weeks, days, hours, minutes, and seconds.
+const extraTranslations = [
+  ["af", "Kersfees-aftelling", "Taal", "Jou tydsone", "Tot", "Geseënde Kersfees! 🎄", ["Maande", "Weke", "Dae", "Ure", "Minute", "Sekondes"]],
+  ["sq", "Numërimi mbrapsht deri në Krishtlindje", "Gjuha", "Zona jote kohore", "Deri më", "Gëzuar Krishtlindjet! 🎄", ["Muaj", "Javë", "Ditë", "Orë", "Minuta", "Sekonda"]],
+  ["am", "የገና ቆጠራ", "ቋንቋ", "የሰዓት ክልልዎ", "የገና ቀን፦", "መልካም ገና! 🎄", ["ወራት", "ሳምንታት", "ቀናት", "ሰዓታት", "ደቂቃዎች", "ሰከንዶች"]],
+  ["ar", "العد التنازلي لعيد الميلاد", "اللغة", "منطقتك الزمنية", "حتى", "عيد ميلاد مجيد! 🎄", ["أشهر", "أسابيع", "أيام", "ساعات", "دقائق", "ثوانٍ"]],
+  ["hy", "Սուրբ Ծննդյան հետհաշվարկ", "Լեզու", "Ձեր ժամային գոտին", "Մինչև", "Շնորհավոր Սուրբ Ծնունդ։ 🎄", ["Ամիսներ", "Շաբաթներ", "Օրեր", "Ժամեր", "Րոպեներ", "Վայրկյաններ"]],
+  ["az", "Milada geri sayım", "Dil", "Saat qurşağınız", "Hədəf tarix:", "Milad bayramınız mübarək! 🎄", ["Ay", "Həftə", "Gün", "Saat", "Dəqiqə", "Saniyə"]],
+  ["eu", "Eguberrietarako atzerako kontaketa", "Hizkuntza", "Zure ordu-eremua", "Helburu-data:", "Eguberri on! 🎄", ["Hilabeteak", "Asteak", "Egunak", "Orduak", "Minutuak", "Segundoak"]],
+  ["bn", "বড়দিনের কাউন্টডাউন", "ভাষা", "আপনার সময় অঞ্চল", "বড়দিনের তারিখ:", "শুভ বড়দিন! 🎄", ["মাস", "সপ্তাহ", "দিন", "ঘণ্টা", "মিনিট", "সেকেন্ড"]],
+  ["bs", "Odbrojavanje do Božića", "Jezik", "Tvoja vremenska zona", "Do", "Sretan Božić! 🎄", ["Mjeseci", "Sedmice", "Dani", "Sati", "Minute", "Sekunde"]],
+  ["bg", "Обратно броене до Коледа", "Език", "Твоята часова зона", "До", "Весела Коледа! 🎄", ["Месеци", "Седмици", "Дни", "Часове", "Минути", "Секунди"]],
+  ["my", "ခရစ္စမတ်အတွက် နောက်ပြန်ရေတွက်ခြင်း", "ဘာသာစကား", "သင့်စံတော်ချိန်ဇုန်", "ခရစ္စမတ်ရက်စွဲ:", "ပျော်ရွှင်ဖွယ် ခရစ္စမတ်ဖြစ်ပါစေ! 🎄", ["လ", "ပတ်", "ရက်", "နာရီ", "မိနစ်", "စက္ကန့်"]],
+  ["ca", "Compte enrere per Nadal", "Idioma", "La teva zona horària", "Fins al", "Bon Nadal! 🎄", ["Mesos", "Setmanes", "Dies", "Hores", "Minuts", "Segons"]],
+  ["zh-Hans", "圣诞节倒计时", "语言", "你的时区", "目标日期：", "圣诞快乐！🎄", ["月", "周", "天", "小时", "分钟", "秒"]],
+  ["zh-Hant", "聖誕節倒數", "語言", "你的時區", "目標日期：", "聖誕快樂！🎄", ["月", "週", "天", "小時", "分鐘", "秒"]],
+  ["hr", "Odbrojavanje do Božića", "Jezik", "Tvoja vremenska zona", "Do", "Sretan Božić! 🎄", ["Mjeseci", "Tjedni", "Dani", "Sati", "Minute", "Sekunde"]],
+  ["cs", "Odpočet do Vánoc", "Jazyk", "Tvé časové pásmo", "Do", "Veselé Vánoce! 🎄", ["Měsíce", "Týdny", "Dny", "Hodiny", "Minuty", "Sekundy"]],
+  ["da", "Nedtælling til jul", "Sprog", "Din tidszone", "Indtil", "Glædelig jul! 🎄", ["Måneder", "Uger", "Dage", "Timer", "Minutter", "Sekunder"]],
+  ["nl", "Aftellen tot Kerstmis", "Taal", "Je tijdzone", "Tot", "Vrolijk kerstfeest! 🎄", ["Maanden", "Weken", "Dagen", "Uren", "Minuten", "Seconden"]],
+  ["et", "Jõulude loendus", "Keel", "Sinu ajavöönd", "Jõulude kuupäev:", "Häid jõule! 🎄", ["Kuud", "Nädalad", "Päevad", "Tunnid", "Minutid", "Sekundid"]],
+  ["fil", "Countdown hanggang Pasko", "Wika", "Iyong time zone", "Hanggang", "Maligayang Pasko! 🎄", ["Mga buwan", "Mga linggo", "Mga araw", "Mga oras", "Mga minuto", "Mga segundo"]],
+  ["fi", "Lähtölaskenta jouluun", "Kieli", "Aikavyöhykkeesi", "Joulupäivä:", "Hyvää joulua! 🎄", ["Kuukaudet", "Viikot", "Päivät", "Tunnit", "Minuutit", "Sekunnit"]],
+  ["ka", "შობამდე დარჩენილი დრო", "ენა", "თქვენი დროის სარტყელი", "თარიღი:", "გილოცავთ შობას! 🎄", ["თვეები", "კვირები", "დღეები", "საათები", "წუთები", "წამები"]],
+  ["de", "Weihnachts-Countdown", "Sprache", "Deine Zeitzone", "Bis zum", "Frohe Weihnachten! 🎄", ["Monate", "Wochen", "Tage", "Stunden", "Minuten", "Sekunden"]],
+  ["el", "Αντίστροφη μέτρηση για τα Χριστούγεννα", "Γλώσσα", "Η ζώνη ώρας σου", "Μέχρι τις", "Καλά Χριστούγεννα! 🎄", ["Μήνες", "Εβδομάδες", "Ημέρες", "Ώρες", "Λεπτά", "Δευτερόλεπτα"]],
+  ["gu", "નાતાલની ઊલટી ગણતરી", "ભાષા", "તમારો સમય વિસ્તાર", "નાતાલની તારીખ:", "નાતાલની શુભેચ્છાઓ! 🎄", ["મહિના", "અઠવાડિયા", "દિવસો", "કલાકો", "મિનિટ", "સેકન્ડ"]],
+  ["ha", "Kirgawa zuwa Kirsimeti", "Harshe", "Yankin lokacinka", "Zuwa", "Barka da Kirsimeti! 🎄", ["Watanni", "Makonni", "Kwanaki", "Awanni", "Mintuna", "Daƙiƙu"]],
+  ["he", "ספירה לאחור לחג המולד", "שפה", "אזור הזמן שלך", "עד", "חג מולד שמח! 🎄", ["חודשים", "שבועות", "ימים", "שעות", "דקות", "שניות"]],
+  ["hi", "क्रिसमस की उलटी गिनती", "भाषा", "आपका समय क्षेत्र", "क्रिसमस की तारीख:", "क्रिसमस की शुभकामनाएँ! 🎄", ["महीने", "हफ़्ते", "दिन", "घंटे", "मिनट", "सेकंड"]],
+  ["hu", "Karácsonyi visszaszámlálás", "Nyelv", "Az időzónád", "Karácsony dátuma:", "Boldog karácsonyt! 🎄", ["Hónap", "Hét", "Nap", "Óra", "Perc", "Másodperc"]],
+  ["is", "Niðurtalning til jóla", "Tungumál", "Tímabeltið þitt", "Fram til", "Gleðileg jól! 🎄", ["Mánuðir", "Vikur", "Dagar", "Klukkustundir", "Mínútur", "Sekúndur"]],
+  ["ig", "Ngụkọ oge ruo Krismas", "Asụsụ", "Mpaghara oge gị", "Ruo", "Ezi Krismas! 🎄", ["Ọnwa", "Izu", "Ụbọchị", "Awa", "Nkeji", "Sekọnd"]],
+  ["id", "Hitung mundur menuju Natal", "Bahasa", "Zona waktu Anda", "Hingga", "Selamat Natal! 🎄", ["Bulan", "Minggu", "Hari", "Jam", "Menit", "Detik"]],
+  ["ga", "Comhaireamh síos go dtí an Nollaig", "Teanga", "Do chrios ama", "Go dtí", "Nollaig shona! 🎄", ["Míonna", "Seachtainí", "Laethanta", "Uaireanta", "Nóiméid", "Soicindí"]],
+  ["it", "Conto alla rovescia per Natale", "Lingua", "Il tuo fuso orario", "Fino al", "Buon Natale! 🎄", ["Mesi", "Settimane", "Giorni", "Ore", "Minuti", "Secondi"]],
+  ["ja", "クリスマスまでのカウントダウン", "言語", "タイムゾーン", "目標日：", "メリークリスマス！🎄", ["か月", "週間", "日", "時間", "分", "秒"]],
+  ["kn", "ಕ್ರಿಸ್‌ಮಸ್‌ಗೆ ಕ್ಷಣಗಣನೆ", "ಭಾಷೆ", "ನಿಮ್ಮ ಸಮಯ ವಲಯ", "ಕ್ರಿಸ್‌ಮಸ್ ದಿನಾಂಕ:", "ಕ್ರಿಸ್‌ಮಸ್ ಶುಭಾಶಯಗಳು! 🎄", ["ತಿಂಗಳುಗಳು", "ವಾರಗಳು", "ದಿನಗಳು", "ಗಂಟೆಗಳು", "ನಿಮಿಷಗಳು", "ಸೆಕೆಂಡುಗಳು"]],
+  ["kk", "Рождествоға дейінгі кері санақ", "Тіл", "Уақыт белдеуіңіз", "Рождество күні:", "Рождество құтты болсын! 🎄", ["Ай", "Апта", "Күн", "Сағат", "Минут", "Секунд"]],
+  ["km", "ការរាប់ថយក្រោយដល់បុណ្យណូអែល", "ភាសា", "តំបន់ម៉ោងរបស់អ្នក", "រហូតដល់", "រីករាយបុណ្យណូអែល! 🎄", ["ខែ", "សប្តាហ៍", "ថ្ងៃ", "ម៉ោង", "នាទី", "វិនាទី"]],
+  ["ko", "크리스마스 카운트다운", "언어", "내 시간대", "목표 날짜:", "메리 크리스마스! 🎄", ["개월", "주", "일", "시간", "분", "초"]],
+  ["lv", "Atpakaļskaitīšana līdz Ziemassvētkiem", "Valoda", "Tava laika josla", "Līdz", "Priecīgus Ziemassvētkus! 🎄", ["Mēneši", "Nedēļas", "Dienas", "Stundas", "Minūtes", "Sekundes"]],
+  ["lt", "Atgalinis skaičiavimas iki Kalėdų", "Kalba", "Tavo laiko juosta", "Iki", "Linksmų Kalėdų! 🎄", ["Mėnesiai", "Savaitės", "Dienos", "Valandos", "Minutės", "Sekundės"]],
+  ["ms", "Kira detik hingga Krismas", "Bahasa", "Zon waktu anda", "Sehingga", "Selamat Hari Krismas! 🎄", ["Bulan", "Minggu", "Hari", "Jam", "Minit", "Saat"]],
+  ["ml", "ക്രിസ്മസിലേക്കുള്ള കൗണ്ട്ഡൗൺ", "ഭാഷ", "നിങ്ങളുടെ സമയമേഖല", "ക്രിസ്മസ് തീയതി:", "ക്രിസ്മസ് ആശംസകൾ! 🎄", ["മാസങ്ങൾ", "ആഴ്ചകൾ", "ദിവസങ്ങൾ", "മണിക്കൂറുകൾ", "മിനിറ്റുകൾ", "സെക്കൻഡുകൾ"]],
+  ["mi", "Te tatau whakamuri ki te Kirihimete", "Reo", "Tō rohe wā", "Rā Kirihimete:", "Meri Kirihimete! 🎄", ["Marama", "Wiki", "Rā", "Hāora", "Meneti", "Hēkona"]],
+  ["mr", "ख्रिसमसची उलटी गणना", "भाषा", "तुमचा वेळ विभाग", "ख्रिसमसची तारीख:", "ख्रिसमसच्या शुभेच्छा! 🎄", ["महिने", "आठवडे", "दिवस", "तास", "मिनिटे", "सेकंद"]],
+  ["ne", "क्रिसमसको उल्टो गन्ती", "भाषा", "तपाईंको समय क्षेत्र", "क्रिसमसको मिति:", "क्रिसमसको शुभकामना! 🎄", ["महिना", "हप्ता", "दिन", "घण्टा", "मिनेट", "सेकेन्ड"]],
+  ["nb", "Nedtelling til jul", "Språk", "Din tidssone", "Fram til", "God jul! 🎄", ["Måneder", "Uker", "Dager", "Timer", "Minutter", "Sekunder"]],
+  ["fa", "شمارش معکوس تا کریسمس", "زبان", "منطقهٔ زمانی شما", "تا", "کریسمس مبارک! 🎄", ["ماه", "هفته", "روز", "ساعت", "دقیقه", "ثانیه"]],
+  ["pl", "Odliczanie do Bożego Narodzenia", "Język", "Twoja strefa czasowa", "Do", "Wesołych Świąt! 🎄", ["Miesiące", "Tygodnie", "Dni", "Godziny", "Minuty", "Sekundy"]],
+  ["pa", "ਕ੍ਰਿਸਮਸ ਦੀ ਉਲਟੀ ਗਿਣਤੀ", "ਭਾਸ਼ਾ", "ਤੁਹਾਡਾ ਸਮਾਂ ਖੇਤਰ", "ਕ੍ਰਿਸਮਸ ਦੀ ਤਾਰੀਖ਼:", "ਕ੍ਰਿਸਮਸ ਮੁਬਾਰਕ! 🎄", ["ਮਹੀਨੇ", "ਹਫ਼ਤੇ", "ਦਿਨ", "ਘੰਟੇ", "ਮਿੰਟ", "ਸਕਿੰਟ"]],
+  ["ro", "Numărătoarea inversă până la Crăciun", "Limbă", "Fusul tău orar", "Până pe", "Crăciun fericit! 🎄", ["Luni", "Săptămâni", "Zile", "Ore", "Minute", "Secunde"]],
+  ["ru", "Обратный отсчёт до Рождества", "Язык", "Ваш часовой пояс", "До", "С Рождеством! 🎄", ["Месяцы", "Недели", "Дни", "Часы", "Минуты", "Секунды"]],
+  ["gd", "Cunntadh sìos chun na Nollaige", "Cànan", "Do raon-ama", "Gu", "Nollaig Chridheil! 🎄", ["Mìosan", "Seachdainean", "Làithean", "Uairean", "Mionaidean", "Diogan"]],
+  ["sr", "Одбројавање до Божића", "Језик", "Твоја временска зона", "До", "Срећан Божић! 🎄", ["Месеци", "Недеље", "Дани", "Сати", "Минути", "Секунде"]],
+  ["sk", "Odpočítavanie do Vianoc", "Jazyk", "Tvoje časové pásmo", "Do", "Veselé Vianoce! 🎄", ["Mesiace", "Týždne", "Dni", "Hodiny", "Minúty", "Sekundy"]],
+  ["sw", "Hesabu ya muda uliobaki hadi Krismasi", "Lugha", "Ukanda wako wa saa", "Hadi", "Krismasi njema! 🎄", ["Miezi", "Wiki", "Siku", "Saa", "Dakika", "Sekunde"]],
+  ["sv", "Nedräkning till jul", "Språk", "Din tidszon", "Fram till", "God jul! 🎄", ["Månader", "Veckor", "Dagar", "Timmar", "Minuter", "Sekunder"]],
+  ["ta", "கிறிஸ்துமஸ் கவுண்ட்டவுன்", "மொழி", "உங்கள் நேர மண்டலம்", "கிறிஸ்துமஸ் தேதி:", "இனிய கிறிஸ்துமஸ் வாழ்த்துகள்! 🎄", ["மாதங்கள்", "வாரங்கள்", "நாட்கள்", "மணிநேரம்", "நிமிடங்கள்", "விநாடிகள்"]],
+  ["te", "క్రిస్మస్ కౌంట్‌డౌన్", "భాష", "మీ సమయ మండలం", "క్రిస్మస్ తేదీ:", "క్రిస్మస్ శుభాకాంక్షలు! 🎄", ["నెలలు", "వారాలు", "రోజులు", "గంటలు", "నిమిషాలు", "సెకన్లు"]],
+  ["th", "นับถอยหลังสู่วันคริสต์มาส", "ภาษา", "เขตเวลาของคุณ", "ถึงวันที่", "สุขสันต์วันคริสต์มาส! 🎄", ["เดือน", "สัปดาห์", "วัน", "ชั่วโมง", "นาที", "วินาที"]],
+  ["tr", "Noel'e geri sayım", "Dil", "Saat diliminiz", "Noel tarihi:", "Mutlu Noeller! 🎄", ["Ay", "Hafta", "Gün", "Saat", "Dakika", "Saniye"]],
+  ["uk", "Зворотний відлік до Різдва", "Мова", "Ваш часовий пояс", "До", "З Різдвом! 🎄", ["Місяці", "Тижні", "Дні", "Години", "Хвилини", "Секунди"]],
+  ["ur", "کرسمس کی الٹی گنتی", "زبان", "آپ کا ٹائم زون", "کرسمس کی تاریخ:", "کرسمس مبارک! 🎄", ["مہینے", "ہفتے", "دن", "گھنٹے", "منٹ", "سیکنڈ"]],
+  ["vi", "Đếm ngược đến Giáng sinh", "Ngôn ngữ", "Múi giờ của bạn", "Đến", "Giáng sinh vui vẻ! 🎄", ["Tháng", "Tuần", "Ngày", "Giờ", "Phút", "Giây"]],
+  ["cy", "Cyfri i lawr tan y Nadolig", "Iaith", "Dy barth amser", "Tan", "Nadolig Llawen! 🎄", ["Misoedd", "Wythnosau", "Dyddiau", "Oriau", "Munudau", "Eiliadau"]],
+  ["yo", "Kíkà àkókò tó kù sí Kérésìmesì", "Èdè", "Agbègbè aago rẹ", "Títí di", "Kérésìmesì ayọ̀! 🎄", ["Oṣù", "Ọ̀sẹ̀", "Ọjọ́", "Wákàtí", "Ìṣẹ́jú", "Ìṣẹ́jú-àáyá"]]
+];
+
+for (const [code, title, language, zone, until, greeting, units] of extraTranslations) {
+  translations[code] = { title, language, zone, until, greeting, units };
+}
+
+    const languageMenu = document.querySelector("#language");
+    const message = document.querySelector("#message");
+    const numbers = document.querySelectorAll(".countdown strong");
+    const labels = document.querySelectorAll(".countdown .unit");
+
+    const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+    let words;
+    let dateFormatter;
+
+    function showNumbers(values) {
+      numbers.forEach((number, index) => {
+        number.textContent = String(values[index]).padStart(2, "0");
+      });
+    }
+
+    function updateCountdown() {
+      // JavaScript uses the device's time zone for these local dates.
+      const now = new Date();
+      let year = now.getFullYear();
+
+      // Months start at zero in JavaScript, so December is 11.
+      if (now.getMonth() === 11 && now.getDate() === 25) {
+        message.textContent = words.greeting;
+        showNumbers([0, 0, 0, 0, 0, 0]);
+        return;
+      }
+
+      if (now.getMonth() === 11 && now.getDate() > 25) {
+        year++;
+      }
+
+      const christmas = new Date(year, 11, 25);
+      message.textContent = `${words.until} ${dateFormatter.format(christmas)}`;
+
+      // Work backwards from Christmas to count whole calendar months.
+      let months = 0;
+      while (new Date(year, 10 - months, 25) >= now) {
+        months++;
+      }
+
+      // Count calendar days first, so clock changes are included.
+      let days = 0;
+      let finish = new Date(year, 11 - months, 25);
+      let previousDay = new Date(year, 11 - months, 24);
+
+      while (previousDay >= now) {
+        finish = previousDay;
+        days++;
+        previousDay = new Date(year, 11 - months, 24 - days);
+      }
+
+      const secondsLeft = Math.ceil((finish - now) / 1000);
+
+      showNumbers([
+        months,
+        Math.floor(days / 7),
+        days % 7,
+        Math.floor(secondsLeft / 3600),
+        Math.floor(secondsLeft / 60) % 60,
+        secondsLeft % 60
+      ]);
+    }
+
+    function changeLanguage() {
+      const selected = languageMenu.value;
+      const language = Object.hasOwn(translations, selected) ? selected : "en";
+
+      words = translations[language];
+      dateFormatter = new Intl.DateTimeFormat(language, { dateStyle: "long" });
+
+      document.documentElement.lang = language;
+      document.title = words.title;
+
+const speakerButton = document.querySelector("#read-countdown");
+const speakerStatus = document.querySelector("#voice-note");
+
+if (speakerButton) speakerButton.textContent = `🔊 ${words.title}`;
+if (speakerStatus) speakerStatus.textContent = "";
+      document.querySelector("h1").textContent = words.title;
+      document.querySelector("#language-label").textContent = words.language;
+
+      const zoneName = localZone ? localZone.replace(/_/g, " ") : "Local time";
+      document.querySelector("#detected-zone").textContent =
+        `${words.zone}: ${zoneName}`;
+
+      document.querySelector("#language-note").textContent =
+        language === selected ? "" : "Translation unavailable. Showing English.";
+
+      labels.forEach((label, index) => {
+        label.textContent = words.units[index];
+      });
+
+      updateCountdown();
+    }
+        // Add a dropdown option for every extra language.
+    for (const [code] of extraTranslations) {
+      const alreadyListed = Array.from(languageMenu.options)
+        .some(option => option.value === code);
+
+      if (!alreadyListed) {
+        const names = new Intl.DisplayNames([code], { type: "language" });
+        const option = new Option(names.of(code), code);
+        option.lang = code;
+        languageMenu.add(option);
+      }
+    }
+
+    // Start in the browser's preferred language when it's supported.
+    const preferred = (navigator.language || "en").split("-")[0];
+    languageMenu.value = Object.hasOwn(translations, preferred) ? preferred : "en";
+    languageMenu.addEventListener("change", changeLanguage);
+
+    changeLanguage();
+        setInterval(updateCountdown, 1000);
+
+    const readButton = document.querySelector("#read-countdown");
+    const voiceNote = document.querySelector("#voice-note");
+
+    let speechEngine;
+    let audioContext;
+    let playingVoice;
+
+    readButton.addEventListener("click", async () => {
+      const language = document.documentElement.lang;
+
+      readButton.disabled = true;
+      voiceNote.textContent = "Loading voice…";
+
+      try {
+        audioContext ??= new AudioContext();
+        await audioContext.resume();
+
+        playingVoice?.stop();
+        playingVoice = undefined;
+
+        let buffer;
+
+        if (language === "fil") {
+          if (location.protocol === "file:") {
+            voiceNote.textContent =
+              "Open http://127.0.0.1:8765 to use the Filipino voice.";
+            return;
+          }
+
+          const response = await fetch("/filipino-voice", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: countdownSpeechText() })
+          });
+
+          if (!response.ok) {
+            throw new Error("Filipino voice request failed.");
+          }
+
+          buffer = await audioContext.decodeAudioData(
+            await response.arrayBuffer()
+          );
+        } else {
+          const { createEspeak, toFloat32 } = await import(
+            "https://unpkg.com/@spelling-creator/spellophone@0.2.1/browser"
+          );
+
+          speechEngine ??= await createEspeak({ cdn: "jsdelivr" });
+
+          // Both Chinese writing systems use the Mandarin voice.
+          const aliases = { "zh-Hans": "cmn", "zh-Hant": "cmn" };
+          const languageCode = (aliases[language] ?? language).toLowerCase();
+          const voices = speechEngine.listVoices();
+
+          const voice = voices.find(candidate =>
+            candidate.languages.some(tag =>
+              tag.name.toLowerCase() === languageCode
+            )
+          ) ?? voices.find(candidate =>
+            candidate.languages.some(tag =>
+              tag.name.toLowerCase().startsWith(languageCode + "-")
+            )
+          );
+
+          if (document.documentElement.lang !== language) return;
+
+          if (!voice) {
+            voiceNote.textContent =
+              "The speech engine has no voice for this language.";
+            return;
+          }
+
+          await speechEngine.loadVoice(voice.name);
+          if (document.documentElement.lang !== language) return;
+
+          const { samples, sampleRate } = speechEngine.synthesize(
+            countdownSpeechText(),
+            { pitch: 42, rate: 160 }
+          );
+
+          buffer = audioContext.createBuffer(1, samples.length, sampleRate);
+          buffer.copyToChannel(toFloat32(samples), 0);
+        }
+
+        if (document.documentElement.lang !== language) return;
+
+        const source = audioContext.createBufferSource();
+        source.buffer = buffer;
+        if (language === "fil") source.playbackRate.value = 0.95;
+
+        source.connect(audioContext.destination);
+        source.onended = () => {
+          if (playingVoice === source) playingVoice = undefined;
+        };
+
+        source.start();
+        playingVoice = source;
+        voiceNote.textContent = "";
+      } catch (error) {
+        console.error("Countdown voice:", error);
+
+        if (document.documentElement.lang === language) {
+          voiceNote.textContent = language === "fil"
+            ? "Filipino audio failed. Check the Python terminal for the error."
+            : "The voice couldn't load or play. Try again.";
+        }
+      } finally {
+        readButton.disabled = false;
+      }
+    });
+
+    function countdownSpeechText() {
+      updateCountdown();
+
+      const parts = Array.from(numbers).flatMap((number, index) => {
+        const amount = Number(number.textContent);
+        return amount > 0 ? [`${amount} ${words.units[index]}`] : [];
+      });
+
+      const intro = message.textContent.replace("🎄", "").trim();
+      return [intro, ...parts].join(". ");
+    }
+  </script>
+</body>
+</html>
